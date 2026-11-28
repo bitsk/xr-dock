@@ -118,6 +118,21 @@ impl Model {
     pub fn tick_clock(&mut self) -> bool {
         self.clock.refresh()
     }
+    pub fn refresh_catalog(&mut self, apps: Vec<App>, pinned: Vec<App>) -> bool {
+        if self.apps == apps && self.pinned == pinned {
+            return false;
+        }
+        self.cancel();
+        self.apps = apps;
+        self.pinned = pinned;
+        self.page = self.page.min(self.apps.len().div_ceil(12).max(1) - 1);
+        self.task_page = 0;
+        // Ignore actions from retired catalog widgets until the new scene is built.
+        self.widgets.clear();
+        self.intents.clear();
+        self.group_actions.clear();
+        true
+    }
     fn task_groups(&self) -> Vec<TaskGroup> {
         tasks::groups(
             &self.apps,

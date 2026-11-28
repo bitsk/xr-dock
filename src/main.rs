@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 mod catalog;
+mod catalog_watch;
 mod clock;
 mod model;
 mod tasks;
@@ -10,7 +11,7 @@ use serde_json::json;
 use std::{
     collections::BTreeSet,
     env,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -95,6 +96,8 @@ fn run() -> Result<()> {
     let Some(options) = options()? else {
         return Ok(());
     };
+    let mut catalog_watch = catalog_watch::CatalogWatch::new(&options.app_dirs)
+        .context("watch application directories")?;
     let apps = catalog::load(&options.app_dirs);
     if options.list {
         println!("{}", serde_json::to_string_pretty(&apps)?);
@@ -115,7 +118,7 @@ fn run() -> Result<()> {
         !stop.load(Ordering::Relaxed)
             && (options.seconds == 0 || started.elapsed() < Duration::from_secs(options.seconds))
     };
-    let result = connected(&options.socket, &mut model, &running);
+    let result = connected(&options, &mut catalog_watch, &mut model, &running);
     model.disconnected();
     model.cancel();
     // A connection failure is distinct from an announced Shell shutdown.
@@ -124,9 +127,14 @@ fn run() -> Result<()> {
     Ok(())
 }
 
-fn connected(socket: &Path, model: &mut Model, running: &dyn Fn() -> bool) -> Result<()> {
+fn connected(
+    options: &Options,
+    catalog_watch: &mut catalog_watch::CatalogWatch,
+    model: &mut Model,
+    running: &dyn Fn() -> bool,
+) -> Result<()> {
     let mut client = Client::connect(
-        socket,
+        &options.socket,
         "dock",
         &[
             "core.v1",
@@ -156,6 +164,18 @@ fn connected(socket: &Path, model: &mut Model, running: &dyn Fn() -> bool) -> Re
     client.send("GetSnapshot", json!({}), &[])?;
     while running() {
         dirty |= model.tick_clock();
+        if catalog_watch.changed()? {
+            let apps = catalog::load(&options.app_dirs);
+            let pins = catalog::pinned(&apps, &options.pins);
+            if model.refresh_catalog(apps, pins) {
+                println!(
+                    "XR_DOCK_CATALOG apps={} pinned={}",
+                    model.apps.len(),
+                    model.pinned.len()
+                );
+                dirty = true;
+            }
+        }
         if let Some(packet) = client.recv(100)? {
             if !packet.fds.is_empty() {
                 bail!("unexpected FD on Dock control channel");

@@ -1,3 +1,9 @@
+xr-dock (0.2.13) unstable; urgency=medium
+
+  * Prefer the native spatial cinema for the default video entry.
+
+ -- bits <bigbits@hackx.cc>  Sun, 29 Nov 2026 02:12:13 +0800
+
 xr-dock (0.2.12) unstable; urgency=medium
 
   * Refresh the application library and default pins after desktop-file changes.

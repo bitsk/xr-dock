@@ -206,6 +206,8 @@ pub fn pinned(apps: &[App], requested: &[String]) -> Vec<App> {
         ),
         (
             &[
+                "org.openkylin.XRCinema",
+                "xr-cinema",
                 "kylin-video",
                 "org.ukui.kylin-video",
                 "mpv",
@@ -275,6 +277,35 @@ pub fn pinned(apps: &[App], requested: &[String]) -> Vec<App> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pinned_prefers_spatial_cinema_for_video_without_overriding_explicit_pins() {
+        let apps = vec![
+            App {
+                id: "kylin-video.desktop".into(),
+                name: "影音".into(),
+                icon: "kylin-video".into(),
+                categories: vec!["Video".into()],
+                startup_wm_class: String::new(),
+            },
+            App {
+                id: "org.openkylin.XRCinema.desktop".into(),
+                name: "空间影院".into(),
+                icon: "video-x-generic".into(),
+                categories: vec!["AudioVideo".into(), "Video".into()],
+                startup_wm_class: String::new(),
+            },
+        ];
+        let pins = pinned(&apps, &[]);
+        assert_eq!(pins.len(), 1);
+        assert_eq!(pins[0].id, "org.openkylin.XRCinema.desktop");
+        assert_eq!(pins[0].icon, "ukui-xr-media");
+        assert_eq!(
+            pinned(&apps, &["kylin-video.desktop".into()])[0].id,
+            "kylin-video.desktop"
+        );
+        assert_eq!(pinned(&apps[..1], &[])[0].id, "kylin-video.desktop");
+    }
 
     #[test]
     fn pinned_prefers_xr_files_ahead_of_legacy_2d_peony() {

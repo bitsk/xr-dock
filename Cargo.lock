@@ -197,6 +197,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "xr-component-ipc"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "serde",
+ "serde_json",
+ "xr-protocols",
+]
+
+[[package]]
 name = "xr-dock"
 version = "0.2.13"
 dependencies = [
@@ -205,19 +216,14 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
- "xr-shell-protocols",
+ "xr-component-ipc",
+ "xr-protocols",
  "xr-spatial-kit",
 ]
 
 [[package]]
-name = "xr-shell-protocols"
-version = "0.2.0"
-dependencies = [
- "anyhow",
- "libc",
- "serde",
- "serde_json",
-]
+name = "xr-protocols"
+version = "1.0.0"
 
 [[package]]
 name = "xr-spatial-kit"

@@ -400,14 +400,10 @@ impl Model {
         }
         if self.menu_open {
             let group = "launcher-space";
-            scene.push(Widget::horizon_panel(
-                group,
-                [960., 584.],
-                [0.96, 0.584],
-                0.,
-                8., // Upper popup band; the keyboard owns the lower band.
-                1.72,
-            ));
+            let mut launcher =
+                Widget::horizon_panel(group, [960., 584.], [0.96, 0.584], 0., 8., 1.72);
+            launcher.action_id = format!("{}launcher", xr_protocols::PANEL_WINDOW_CONTROLS);
+            scene.push(launcher);
             scene.push(
                 Widget::card(
                     "launcher-panel",
@@ -683,7 +679,8 @@ impl Model {
         scene
     }
     pub fn component_command(&mut self, payload: &Value) -> bool {
-        if payload["role"].as_str() != Some("dock") || payload["panel"].as_str() != Some("launcher")
+        if payload["endpoint"].as_str() != Some("dock")
+            || payload["panel"].as_str() != Some("launcher")
         {
             return false;
         }

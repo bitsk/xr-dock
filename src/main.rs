@@ -18,7 +18,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use xr_shell_protocols::Client;
+use xr_component_ipc::Client;
 
 struct Options {
     socket: PathBuf,
@@ -136,6 +136,7 @@ fn connected(
     let mut client = Client::connect(
         &options.socket,
         "dock",
+        xr_protocols::Role::ShellChrome,
         &[
             "core.v1",
             "scene.v1",

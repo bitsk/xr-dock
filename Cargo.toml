@@ -11,8 +11,8 @@ libc = "0.2"
 ctrlc = { version = "3", features = ["termination"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-xr-protocols = { version = "=1.0.0", path = "../xr-shell/protocols" }
-xr-component-ipc = { version = "=1.0.0", path = "../xr-shell/component-ipc" }
+xr-protocols = { version = "=1.0.0", path = "../xr-protocols/protocols" }
+xr-component-ipc = { version = "=1.0.0", path = "../xr-protocols/component-ipc" }
 xr-spatial-kit = { version = "0.2.6", path = "../xr-spatial-kit" }
 
 [profile.release]

@@ -13,8 +13,8 @@ build = Path(os.environ.get("XR_DOCK_BUILD_DIR", root / "build/cargo-source")).r
 build.mkdir(parents=True, exist_ok=True)
 manifest = (root / "Cargo.toml").read_text()
 for package, variable, sibling in [
-    ("xr-protocols", "XR_PROTOCOLS_DIR", root.parent / "xr-shell/protocols"),
-    ("xr-component-ipc", "XR_COMPONENT_IPC_DIR", root.parent / "xr-shell/component-ipc"),
+    ("xr-protocols", "XR_PROTOCOLS_DIR", root.parent / "xr-protocols/protocols"),
+    ("xr-component-ipc", "XR_COMPONENT_IPC_DIR", root.parent / "xr-protocols/component-ipc"),
     ("xr-spatial-kit", "XR_SPATIAL_KIT_DIR", root.parent / "xr-spatial-kit"),
 ]:
     match = re.search(r"^" + re.escape(package) + r"\s*=\s*\{.*\}$", manifest, re.M)

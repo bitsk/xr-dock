@@ -22,13 +22,14 @@
 相邻源码布局：
 
 ```text
-xr-shell/protocols/      xr-protocols 1.0.0
-xr-shell/component-ipc/  xr-component-ipc 1.0.0
-xr-spatial-kit/      xr-spatial-kit 0.2.2
+xr-protocols/protocols/      xr-protocols 1.0.0
+xr-protocols/component-ipc/  xr-component-ipc 1.0.0
+xr-spatial-kit/             xr-spatial-kit 0.2.6
 xr-dock/
 ```
 
 ```sh
+export CARGO_TARGET_DIR="${LUMEN_BUILD_ROOT:?}/target"
 cargo build --release --locked --offline
 # 显式选择源码 SDK 或已安装的开发源码包：
 XR_COMPONENT_IPC_DIR=/work/sdk/xr-component-ipc \

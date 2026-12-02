@@ -272,6 +272,7 @@ impl Model {
             )
             .parent("data-island"),
         );
+        if self.show_date {
         scene.push(
             Widget::card(
                 "clock-separator",
@@ -280,37 +281,16 @@ impl Model {
             )
             .parent("data-island"),
         );
-        if self.show_date {
             scene.push(
                 Widget::text(
                     "local-date",
-                    [162.0, 7.0, 164.0, 30.0],
+                    [159.0, 16.0, 168.0, 40.0],
                     &self.clock.date_weekday,
                     "taskbar.caption",
                 )
                 .parent("data-island"),
             );
         }
-        // No weather provider is installed: reserve the reference's weather slot
-        // with an explicitly unavailable reading rather than a sample condition.
-        scene.push(
-            Widget::icon(
-                "local-weather",
-                [164., 39., 24., 24.],
-                "ukui-xr-weather-unavailable",
-                "taskbar.weather",
-            )
-            .parent("data-island"),
-        );
-        scene.push(
-            Widget::text(
-                "local-weather-temperature",
-                [198., 35., 64., 32.],
-                "—°",
-                "taskbar.weather",
-            )
-            .parent("data-island"),
-        );
         scene.push(
             Widget::button(
                 "launcher",

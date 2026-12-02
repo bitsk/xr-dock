@@ -1,3 +1,9 @@
+xr-dock (0.2.13+lumen4) unstable; urgency=medium
+
+  * Use installed Dock artwork throughout the launcher and fit mixed-script labels.
+
+ -- bits <bigbits@hackx.cc>  Thu, 03 Dec 2026 03:34:20 +0800
+
 xr-dock (0.2.13+lumen3) unstable; urgency=medium
 
   * Lay out the categorized spatial app grid and restore the full date.

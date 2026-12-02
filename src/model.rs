@@ -591,12 +591,17 @@ impl Model {
                 Widget::icon(
                     &format!("slot-{slot}-icon"),
                     [42., 4., controls::APP_ICON, controls::APP_ICON],
-                    app_icon(app),
+                    app_icon(
+                        self.pinned
+                            .iter()
+                            .find(|pin| pin.id == app.id)
+                            .unwrap_or(app),
+                    ),
                     "app.art",
                 )
                 .parent(&id),
             );
-            let label = short(&app.name, if app.name.is_ascii() { 12 } else { 7 });
+            let label = app_label(&app.name);
             scene.push(
                 Widget::text(
                     &format!("slot-{slot}-name"),
@@ -841,6 +846,25 @@ fn category(app: &App) -> usize {
     }
 }
 
+fn app_label(name: &str) -> String {
+    // Each full-width glyph occupies approximately two Latin columns.
+    let columns = |ch: char| if ch.is_ascii() { 1 } else { 2 };
+    if name.chars().count() <= 12 && name.chars().map(columns).sum::<usize>() <= 14 {
+        return name.into();
+    }
+    let mut used = 0;
+    let mut label: String = name
+        .chars()
+        .take(11)
+        .take_while(|ch| {
+            used += columns(*ch);
+            used <= 12
+        })
+        .collect();
+    label.truncate(label.trim_end().len());
+    label.push('…');
+    label
+}
 fn short(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {
         text.into()

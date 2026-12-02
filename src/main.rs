@@ -9,7 +9,7 @@ use anyhow::{Context, Result, bail};
 use model::{Intent, Model};
 use serde_json::json;
 use std::{
-    collections::BTreeSet,
+    collections::BTreeMap,
     env,
     path::PathBuf,
     sync::{
@@ -162,13 +162,14 @@ fn connected(
         .as_str()
         .unwrap_or("0")
         .parse()?;
-    let mut pending: Option<(u64, BTreeSet<String>)> = None;
-    let mut accepted_nodes = BTreeSet::new();
+    let mut pending: Option<(u64, BTreeMap<String, serde_json::Value>)> = None;
+    let mut accepted_nodes = BTreeMap::new();
+    let mut hover = xr_spatial_kit::controls::RayHover::default();
     let mut dirty = true;
     let mut resync_requested = true;
     client.send("GetSnapshot", json!({}), &[])?;
     while running() {
-        dirty |= model.tick_clock();
+        dirty |= model.tick_clock() | hover.expire();
         if catalog_watch.changed()? {
             let apps = catalog::load(&options.app_dirs);
             let pins = catalog::pinned(&apps, &options.pins);
@@ -256,6 +257,8 @@ fn connected(
                     {
                         println!("XR_DOCK_INPUT={payload}");
                     }
+                    let target = payload["target_node_id"].as_str().and_then(|id| model.widgets.get(id));
+                    dirty |= hover.observe(payload, target, kind == "Cancel");
                     let (changed, intent) = model.input(payload, kind == "Cancel");
                     dirty |= changed;
                     if let Some(intent) = intent {
@@ -284,13 +287,13 @@ fn connected(
             }
         }
         if dirty && pending.is_none() && !model.awaiting_snapshot {
-            let scene = model.scene();
-            let nodes: BTreeSet<_> = scene.widgets.iter().map(|w| w.id.clone()).collect();
-            let mut operations = Vec::new();
-            for id in accepted_nodes.difference(&nodes) {
-                operations.push(json!({"op":"remove_node","node_id":id}));
+            let mut scene = model.scene();
+            hover.paint(&mut scene);
+            let (operations, nodes) = scene.delta(&accepted_nodes);
+            if operations.is_empty() {
+                dirty = false;
+                continue;
             }
-            operations.extend(scene.operations());
             let next = revision.checked_add(1).context("scene revision overflow")?;
             client.send("SceneTransaction", json!({"base_revision":revision.to_string(),"revision":next.to_string(),"operations":operations}), &[])?;
             pending = Some((next, nodes));

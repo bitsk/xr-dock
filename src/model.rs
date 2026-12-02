@@ -43,6 +43,7 @@ pub struct Model {
     pub awaiting_snapshot: bool,
     pub menu_open: bool,
     pub page: usize,
+    category: usize,
     pub task_page: usize,
     pub status: String,
     pub widgets: BTreeMap<String, Widget>,
@@ -66,6 +67,7 @@ impl Model {
             awaiting_snapshot: true,
             menu_open: false,
             page: 0,
+            category: 0,
             task_page: 0,
             status: String::new(),
             widgets: BTreeMap::new(),
@@ -127,7 +129,7 @@ impl Model {
         self.cancel();
         self.apps = apps;
         self.pinned = pinned;
-        self.page = self.page.min(self.apps.len().div_ceil(12).max(1) - 1);
+        // The next scene clamps the page against the active category.
         self.task_page = 0;
         // Ignore actions from retired catalog widgets until the new scene is built.
         self.widgets.clear();
@@ -273,29 +275,23 @@ impl Model {
             .parent("data-island"),
         );
         if self.show_date {
-        scene.push(
-            Widget::card(
-                "clock-separator",
-                [146.0, 19.0, 1.0, 34.0],
-                "taskbar.separator",
-            )
-            .parent("data-island"),
-        );
+            scene.push(
+                Widget::card(
+                    "clock-separator",
+                    [146.0, 19.0, 1.0, 34.0],
+                    "taskbar.separator",
+                )
+                .parent("data-island"),
+            );
             scene.push(
                 Widget::text(
                     "local-date",
-                    [151.0, 16.0, 108.0, 40.0],
+                    [157.0, 16.0, 171.0, 40.0],
                     &self.clock.date_weekday,
                     "taskbar.caption",
                 )
                 .parent("data-island"),
             );
-        }
-        if self.apps.iter().any(|app| app.id == "org.openkylin.Zhiwei.desktop") {
-            let side_width = taskbar::SIDE_LOGICAL[0];
-            scene.push(Widget::button("zhiwei", [side_width - 75., 9., 66., 54.],
-                "知微", "zhiwei", "button.primary").parent("data-island"));
-            intents.insert("zhiwei".into(), Intent::Launch("org.openkylin.Zhiwei.desktop".into()));
         }
         scene.push(
             Widget::button(
@@ -318,7 +314,9 @@ impl Model {
             .iter()
             .filter(|g| !pinned_ids.contains(g.key.as_str()))
             .collect();
-        let running_slots = 8usize.saturating_sub(self.pinned.len()).max(1);
+        let overflow = self.pinned.len() + unpinned.len() > 8;
+        let capacity: usize = if overflow { 7 } else { 8 };
+        let running_slots = capacity.saturating_sub(self.pinned.len()).max(1);
         let task_pages = unpinned.len().div_ceil(running_slots).max(1);
         self.task_page = self.task_page.min(task_pages - 1);
         let visible_running: Vec<_> = unpinned
@@ -327,13 +325,15 @@ impl Model {
             .take(running_slots)
             .collect();
         let visible_count = self.pinned.len() + visible_running.len();
+        let (left, available) = if overflow { (151., 396.) } else { (110., 480.) };
         let gap = if visible_count > 1 {
-            ((480.0 - visible_count as f32 * 56.0) / (visible_count - 1) as f32).clamp(0.0, 20.0)
+            ((available - visible_count as f32 * 56.0) / (visible_count - 1) as f32)
+                .clamp(0.0, 20.0)
         } else {
             0.0
         };
         let span = visible_count as f32 * 56.0 + visible_count.saturating_sub(1) as f32 * gap;
-        let app_start = 110.0 + (480.0 - span) / 2.0;
+        let app_start = left + (available - span) / 2.0;
         let app_step = 56.0 + gap;
         for (i, app) in self.pinned.iter().enumerate() {
             let id = app_node("dock-app", &app.id);
@@ -358,7 +358,7 @@ impl Model {
                 &mut scene,
                 &id,
                 app_start + (self.pinned.len() + i) as f32 * app_step,
-                &group.icon,
+                if group.key == "org.openkylin.Zhiwei.desktop" { "xr-zhiwei-crystal-symbolic" } else { &group.icon },
                 group.focused(),
                 true,
             );
@@ -368,7 +368,7 @@ impl Model {
             scene.push(
                 Widget::button(
                     "tasks-prev",
-                    [84.0, 24.0, 18.0, 24.0],
+                    [94., 10., 52., 52.],
                     "",
                     "tasks-prev",
                     "dock.app-icon",
@@ -379,7 +379,7 @@ impl Model {
             scene.push(
                 Widget::button(
                     "tasks-next",
-                    [598.0, 24.0, 16.0, 24.0],
+                    [555., 10., 52., 52.],
                     "",
                     "tasks-next",
                     "dock.app-icon",
@@ -389,158 +389,7 @@ impl Model {
             );
         }
         if self.menu_open {
-            let group = "launcher-space";
-            let mut launcher =
-                Widget::horizon_panel(group, [960., 584.], [0.96, 0.584], 0., 8., 1.72);
-            launcher.action_id = format!("{}launcher", xr_protocols::PANEL_WINDOW_CONTROLS);
-            scene.push(launcher);
-            scene.push(
-                Widget::card(
-                    "launcher-panel",
-                    [0.0, 0.0, 960.0, 584.0],
-                    "panel.background",
-                )
-                .parent(group),
-            );
-            scene.push(
-                Widget::text(
-                    "launcher-title",
-                    [24.0, 18.0, 380.0, 30.0],
-                    "应用库",
-                    "text.primary",
-                )
-                .parent(group),
-            );
-            scene.push(
-                Widget::button(
-                    "launcher-close",
-                    [892.0, 12.0, 44.0, 44.0],
-                    "",
-                    "launcher-close",
-                    "button.icon",
-                )
-                .with_icon("window-close")
-                .parent(group),
-            );
-            for (i, app) in self.pinned.iter().enumerate() {
-                let id = app_node("pinned", &app.id);
-                scene.push(
-                    Widget::button(
-                        &id,
-                        [24.0 + i as f32 * 152.0, 64.0, 140.0, 68.0],
-                        &short(&app.name, 8),
-                        &id,
-                        "dock.application",
-                    )
-                    .with_icon(app_icon(app))
-                    .parent(group),
-                );
-                intents.insert(id, Intent::Launch(app.id.clone()));
-            }
-            let pages = self.apps.len().div_ceil(12).max(1);
-            self.page = self.page.min(pages - 1);
-            scene.push(
-                Widget::text(
-                    "apps-label",
-                    [24.0, 154.0, 320.0, 28.0],
-                    "应用与工作区",
-                    "text.secondary",
-                )
-                .parent(group),
-            );
-            for space in 0..4 {
-                let id = format!("workspace-{space}");
-                scene.push(
-                    Widget::button(
-                        &id,
-                        [400.0 + space as f32 * 88.0, 142.0, 56.0, 40.0],
-                        &(space + 1).to_string(),
-                        &id,
-                        if space == self.active_workspace {
-                            "button.primary"
-                        } else {
-                            "button.secondary"
-                        },
-                    )
-                    .parent(group),
-                );
-                intents.insert(id, Intent::Workspace(space));
-            }
-            scene.push(
-                Widget::button(
-                    "page-prev",
-                    [756.0, 148.0, 40.0, 36.0],
-                    "",
-                    "page-prev",
-                    "button.icon",
-                )
-                .with_icon("go-previous")
-                .enabled(self.page > 0)
-                .parent(group),
-            );
-            scene.push(
-                Widget::text(
-                    "page-label",
-                    [804.0, 154.0, 72.0, 28.0],
-                    &format!("{}/{}", self.page + 1, pages),
-                    "text.secondary",
-                )
-                .parent(group),
-            );
-            scene.push(
-                Widget::button(
-                    "page-next",
-                    [892.0, 148.0, 40.0, 36.0],
-                    "",
-                    "page-next",
-                    "button.icon",
-                )
-                .with_icon("go-next")
-                .enabled(self.page + 1 < pages)
-                .parent(group),
-            );
-            if self.apps.is_empty() {
-                scene.push(
-                    Widget::text(
-                        "apps-empty",
-                        [24.0, 218.0, 912.0, 40.0],
-                        "未找到可显示的应用",
-                        "text.secondary",
-                    )
-                    .parent(group),
-                );
-            }
-            for (i, app) in self.apps.iter().skip(self.page * 12).take(12).enumerate() {
-                let id = app_node("application", &app.id);
-                scene.push(
-                    Widget::button(
-                        &id,
-                        [
-                            24.0 + (i % 4) as f32 * 230.0,
-                            202.0 + (i / 4) as f32 * 106.0,
-                            216.0,
-                            88.0,
-                        ],
-                        &short(&app.name, 12),
-                        &id,
-                        "dock.application",
-                    )
-                    .with_icon(app_icon(app))
-                    .parent(group),
-                );
-                intents.insert(id, Intent::Launch(app.id.clone()));
-            }
-            if !self.status.is_empty() {
-                scene.push(
-                    Widget::text(
-                        "launcher-status",
-                        [24.0, 540.0, 912.0, 28.0],
-                        &short(&self.status, 52),
-                        "text.secondary",
-                    )
-                    .parent(group),
-                );
-            }
+            self.launcher(&mut scene, &mut intents);
         }
         if let Some(key) = self.selected_group.clone() {
             if let Some(group) = groups.iter().find(|g| g.key == key) {
@@ -668,6 +517,158 @@ impl Model {
         self.group_actions = group_actions;
         scene
     }
+    fn launcher(&mut self, scene: &mut Scene, intents: &mut BTreeMap<String, Intent>) {
+        use xr_spatial_kit::controls::{self, DISTANCE_M, ICON_BUTTON, MARGIN, TRACK};
+        let group = "launcher-space";
+        let mut launcher =
+            Widget::horizon_panel(group, [960., 640.], [0.96, 0.64], 0., 8., DISTANCE_M);
+        launcher.action_id = format!("{}launcher", xr_protocols::PANEL_WINDOW_CONTROLS);
+        scene.push(launcher);
+        scene.push(
+            Widget::card("launcher-panel", [0., 0., 960., 640.], "panel.background").parent(group),
+        );
+        for (i, name) in CATEGORIES.iter().enumerate() {
+            let id = format!("category-{i}");
+            controls::pill(
+                scene,
+                group,
+                &id,
+                [MARGIN + i as f32 * 88., 24., 76., ICON_BUTTON],
+                name,
+                &id,
+                self.category == i,
+            );
+        }
+        for i in 0..4 {
+            let id = format!("workspace-{i}");
+            controls::pill(
+                scene,
+                group,
+                &id,
+                [574. + i as f32 * 70., 24., ICON_BUTTON, ICON_BUTTON],
+                &(i + 1).to_string(),
+                &id,
+                self.active_workspace == i,
+            );
+            intents.insert(id, Intent::Workspace(i));
+        }
+        scene.push(
+            controls::icon_button(
+                "launcher-close",
+                [880., 24., ICON_BUTTON, ICON_BUTTON],
+                "ukui-xr-close",
+                "launcher-close",
+            )
+            .parent(group),
+        );
+        let filtered: Vec<_> = self
+            .apps
+            .iter()
+            .filter(|app| self.category == 0 || category(app) == self.category)
+            .collect();
+        let pages = filtered.len().div_ceil(15).max(1);
+        self.page = self.page.min(pages - 1);
+        for (slot, app) in filtered.iter().skip(15 * self.page).take(15).enumerate() {
+            let id = app_node("application", &app.id);
+            let x = 30. + (slot % 5) as f32 * 184.;
+            let y = 96. + (slot / 5) as f32 * 158.;
+            scene.push(Widget::button(&id, [x, y, 164., 140.], "", &id, "app.cell").parent(group));
+            let tile = format!("slot-{slot}-background");
+            scene.push(
+                Widget::icon(
+                    &tile,
+                    [42., 4., controls::APP_ICON, controls::APP_ICON],
+                    "xr-app-slot-symbolic",
+                    "tile.surface",
+                )
+                .parent(&id),
+            );
+            scene.push(
+                Widget::icon(
+                    &format!("slot-{slot}-icon"),
+                    [42., 4., controls::APP_ICON, controls::APP_ICON],
+                    app_icon(app),
+                    "tile.surface",
+                )
+                .parent(&id),
+            );
+            let label = short(&app.name, if app.name.is_ascii() { 12 } else { 7 });
+            scene.push(
+                controls::centered_label(
+                    &format!("slot-{slot}-name"),
+                    [0., 90., 164., 38.],
+                    &label,
+                    18.,
+                    "taskbar.tile-title",
+                )
+                .parent(&id),
+            );
+            intents.insert(id, Intent::Launch(app.id.clone()));
+        }
+        if filtered.is_empty() {
+            scene.push(
+                controls::centered_label(
+                    "apps-empty",
+                    [MARGIN, 270., 904., 48.],
+                    "此分类暂无应用",
+                    18.,
+                    "taskbar.tile-title",
+                )
+                .parent(group),
+            );
+        }
+        // A sliding window of dots keeps very large XDG catalogs within the panel.
+        let dots = pages.min(9);
+        let first = self.page.saturating_sub(4).min(pages - dots);
+        let left = 480. - (dots as f32 * 20.) / 2.;
+        for (slot, page) in (first..first + dots).enumerate() {
+            let active = page == self.page;
+            scene.push(
+                Widget::card(
+                    &format!("page-dot-{slot}"),
+                    [
+                        left + slot as f32 * 20.,
+                        583.,
+                        if active { 16. } else { 8. },
+                        8.,
+                    ],
+                    if active {
+                        "button.primary"
+                    } else {
+                        "taskbar.workspace"
+                    },
+                )
+                .parent(group),
+            );
+        }
+        for (id, x, icon, enabled) in [
+            ("page-prev", left - 76., "go-previous", self.page > 0),
+            (
+                "page-next",
+                960. - left + 20.,
+                "go-next",
+                self.page + 1 < pages,
+            ),
+        ] {
+            scene.push(
+                controls::icon_button(id, [x, 559., TRACK, TRACK], icon, id)
+                    .parent(group)
+                    .enabled(enabled),
+            );
+        }
+        if !self.status.is_empty() {
+            scene.push(
+                Widget::text(
+                    "launcher-status",
+                    [MARGIN, 561., 270., 52.],
+                    &short(&self.status, 18),
+                    "taskbar.label",
+                )
+                .parent(group),
+            );
+        }
+    }
+
     pub fn component_command(&mut self, payload: &Value) -> bool {
         if payload["endpoint"].as_str() != Some("dock")
             || payload["panel"].as_str() != Some("launcher")
@@ -727,6 +728,14 @@ impl Model {
         let state = self.interactions.entry(id.into()).or_default();
         if let Some(Action::Activated(_)) = state.apply(widget, &event) {
             self.status.clear();
+            if let Some(index) = id
+                .strip_prefix("category-")
+                .and_then(|s| s.parse::<usize>().ok())
+            {
+                self.category = index;
+                self.page = 0;
+                return (true, None);
+            }
             match id {
                 "launcher" => {
                     self.menu_open = !self.menu_open;
@@ -810,6 +819,30 @@ impl Model {
         self.status.clear();
     }
 }
+const CATEGORIES: [&str; 5] = ["全部", "空间", "办公", "工具", "跨端"];
+
+fn category(app: &App) -> usize {
+    let has = |name| app.categories.iter().any(|c| c == name);
+    let id = app.id.to_ascii_lowercase();
+    if has("X-XR-Synapse")
+        || has("RemoteAccess")
+        || id.contains("synapse")
+        || id.starts_with("waydroid.")
+    {
+        4
+    } else if has("X-XR")
+        || id.starts_with("org.openkylin.xr")
+        || id == "xr-settings.desktop"
+        || id == "org.openkylin.zhiwei.desktop"
+    {
+        1
+    } else if has("Office") {
+        2
+    } else {
+        3
+    }
+}
+
 fn short(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {
         text.into()
@@ -825,7 +858,9 @@ fn app_node(prefix: &str, id: &str) -> String {
 }
 
 fn app_icon(app: &App) -> &str {
-    if app.icon.is_empty() {
+    if app.id == "org.openkylin.Zhiwei.desktop" {
+        "xr-zhiwei-crystal-symbolic"
+    } else if app.icon.is_empty() {
         "application-x-executable"
     } else {
         &app.icon
@@ -853,5 +888,57 @@ fn app_button(scene: &mut Scene, id: &str, x: f32, icon: &str, focused: bool, ru
             [x + 21., 64.0, 14., 4.],
             "taskbar.running",
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn paging_large_catalog_preserves_the_atomic_scene_and_filters_launches() {
+        let apps = (0..48)
+            .map(|i| App {
+                id: format!("app-{i}.desktop"),
+                name: format!("应用{i}"),
+                icon: "application-x-executable".into(),
+                categories: vec![if i % 3 == 0 { "Office" } else { "Utility" }.into()],
+                startup_wm_class: String::new(),
+            })
+            .collect();
+        let mut dock = Model::new(apps, vec![]);
+        dock.menu_open = true;
+        let scene = dock.scene();
+        let (first, accepted) = scene.delta(&BTreeMap::new());
+        assert!(first.len() <= 128);
+        let click = |dock: &mut Model, id: &str| {
+            for phase in ["press", "release"] {
+                dock.input(&json!({"target_node_id":id,"phase":phase,"capture_id":"ray","local_x":25,"local_y":25}),false);
+            }
+        };
+        click(&mut dock, "page-next");
+        let (next, _) = dock.scene().delta(&accepted);
+        assert!(next.len() <= 128);
+        assert_eq!(dock.page, 1);
+        assert!(
+            dock.widgets
+                .contains_key(&app_node("application", "app-15.desktop"))
+        );
+        click(&mut dock, "category-2");
+        dock.scene();
+        assert_eq!(dock.page, 0);
+        assert!(
+            !dock
+                .widgets
+                .contains_key(&app_node("application", "app-1.desktop"))
+        );
+        click(&mut dock, "page-next");
+        dock.scene();
+        assert!(
+            dock.widgets
+                .contains_key(&app_node("application", "app-45.desktop"))
+        );
+        assert!(!dock.widgets["page-next"].enabled);
     }
 }

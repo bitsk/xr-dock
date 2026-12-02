@@ -529,7 +529,7 @@ impl Model {
         launcher.action_id = format!("{}launcher", xr_protocols::PANEL_WINDOW_CONTROLS);
         scene.push(launcher);
         scene.push(
-            Widget::card("launcher-panel", [0., 0., 960., 640.], "panel.background").parent(group),
+            Widget::card("launcher-panel", [0., 0., 960., 640.], "panel.glass").parent(group),
         );
         for (i, name) in CATEGORIES.iter().enumerate() {
             let id = format!("category-{i}");
@@ -592,18 +592,17 @@ impl Model {
                     &format!("slot-{slot}-icon"),
                     [42., 4., controls::APP_ICON, controls::APP_ICON],
                     app_icon(app),
-                    "tile.surface",
+                    "app.art",
                 )
                 .parent(&id),
             );
             let label = short(&app.name, if app.name.is_ascii() { 12 } else { 7 });
             scene.push(
-                controls::centered_label(
+                Widget::text(
                     &format!("slot-{slot}-name"),
                     [0., 90., 164., 38.],
                     &label,
-                    18.,
-                    "taskbar.tile-title",
+                    "label.center",
                 )
                 .parent(&id),
             );
@@ -611,12 +610,11 @@ impl Model {
         }
         if filtered.is_empty() {
             scene.push(
-                controls::centered_label(
+                Widget::text(
                     "apps-empty",
                     [MARGIN, 270., 904., 48.],
                     "此分类暂无应用",
-                    18.,
-                    "taskbar.tile-title",
+                    "label.center",
                 )
                 .parent(group),
             );

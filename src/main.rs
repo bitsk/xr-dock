@@ -164,12 +164,11 @@ fn connected(
         .parse()?;
     let mut pending: Option<(u64, BTreeMap<String, serde_json::Value>)> = None;
     let mut accepted_nodes = BTreeMap::new();
-    let mut hover = xr_spatial_kit::controls::RayHover::default();
     let mut dirty = true;
     let mut resync_requested = true;
     client.send("GetSnapshot", json!({}), &[])?;
     while running() {
-        dirty |= model.tick_clock() | hover.expire();
+        dirty |= model.tick_clock();
         if catalog_watch.changed()? {
             let apps = catalog::load(&options.app_dirs);
             let pins = catalog::pinned(&apps, &options.pins);
@@ -257,8 +256,6 @@ fn connected(
                     {
                         println!("XR_DOCK_INPUT={payload}");
                     }
-                    let target = payload["target_node_id"].as_str().and_then(|id| model.widgets.get(id));
-                    dirty |= hover.observe(payload, target, kind == "Cancel");
                     let (changed, intent) = model.input(payload, kind == "Cancel");
                     dirty |= changed;
                     if let Some(intent) = intent {
@@ -287,8 +284,7 @@ fn connected(
             }
         }
         if dirty && pending.is_none() && !model.awaiting_snapshot {
-            let mut scene = model.scene();
-            hover.paint(&mut scene);
+            let scene = model.scene();
             let (operations, nodes) = scene.delta(&accepted_nodes);
             if operations.is_empty() {
                 dirty = false;

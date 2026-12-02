@@ -1,3 +1,9 @@
+xr-dock (0.2.13+lumen2) unstable; urgency=medium
+
+  * Offer the installed Zhiwei command capsule from the data island.
+
+ -- bits <bigbits@hackx.cc>  Thu, 03 Dec 2026 00:40:11 +0800
+
 xr-dock (0.2.13+lumen1) unstable; urgency=medium
 
   * Build the dock in the selected shared Cargo target.

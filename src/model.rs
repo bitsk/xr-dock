@@ -284,12 +284,18 @@ impl Model {
             scene.push(
                 Widget::text(
                     "local-date",
-                    [159.0, 16.0, 168.0, 40.0],
+                    [151.0, 16.0, 108.0, 40.0],
                     &self.clock.date_weekday,
                     "taskbar.caption",
                 )
                 .parent("data-island"),
             );
+        }
+        if self.apps.iter().any(|app| app.id == "org.openkylin.Zhiwei.desktop") {
+            let side_width = taskbar::SIDE_LOGICAL[0];
+            scene.push(Widget::button("zhiwei", [side_width - 75., 9., 66., 54.],
+                "知微", "zhiwei", "button.primary").parent("data-island"));
+            intents.insert("zhiwei".into(), Intent::Launch("org.openkylin.Zhiwei.desktop".into()));
         }
         scene.push(
             Widget::button(

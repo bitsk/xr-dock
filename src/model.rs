@@ -52,6 +52,7 @@ pub struct Model {
     selected_group: Option<String>,
     window_page: usize,
     pending_focus: Option<(String, String)>,
+    pub show_date: bool,
     clock: Clock,
 }
 impl Model {
@@ -74,6 +75,7 @@ impl Model {
             selected_group: None,
             window_page: 0,
             pending_focus: None,
+            show_date: true,
             clock: Clock::new(),
         }
     }
@@ -278,15 +280,17 @@ impl Model {
             )
             .parent("data-island"),
         );
-        scene.push(
-            Widget::text(
-                "local-date",
-                [162.0, 7.0, 164.0, 30.0],
-                &self.clock.date_weekday,
-                "taskbar.caption",
-            )
-            .parent("data-island"),
-        );
+        if self.show_date {
+            scene.push(
+                Widget::text(
+                    "local-date",
+                    [162.0, 7.0, 164.0, 30.0],
+                    &self.clock.date_weekday,
+                    "taskbar.caption",
+                )
+                .parent("data-island"),
+            );
+        }
         // No weather provider is installed: reserve the reference's weather slot
         // with an explicitly unavailable reading rather than a sample condition.
         scene.push(

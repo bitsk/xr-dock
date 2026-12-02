@@ -27,6 +27,7 @@ struct Options {
     pins: Vec<String>,
     list: bool,
     list_pins: bool,
+    hide_date: bool,
 }
 fn options() -> Result<Option<Options>> {
     let runtime = env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
@@ -39,6 +40,7 @@ fn options() -> Result<Option<Options>> {
         pins: Vec::new(),
         list: false,
         list_pins: false,
+        hide_date: false,
     };
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -56,11 +58,12 @@ fn options() -> Result<Option<Options>> {
             "--pin" => o
                 .pins
                 .push(args.next().context("--pin requires a desktop ID")?),
+            "--hide-date" => o.hide_date = true,
             "--list-apps" => o.list = true,
             "--list-pins" => o.list_pins = true,
             "--help" | "-h" => {
                 println!(
-                    "xr-dock [--socket PATH] [--seconds N] [--apps-dir DIR ...] [--pin APP.desktop ...] [--list-apps|--list-pins]\n\
+                    "xr-dock [--socket PATH] [--seconds N] [--hide-date] [--apps-dir DIR ...] [--pin APP.desktop ...] [--list-apps|--list-pins]\n\
                     Uses the Shell scene SDK; task/workspace state comes only from its snapshots.\n\
                     A custom --apps-dir replaces the normal XDG application directory list."
                 );
@@ -110,6 +113,7 @@ fn run() -> Result<()> {
     }
     println!("XR_DOCK_CATALOG apps={} pinned={}", apps.len(), pins.len());
     let mut model = Model::new(apps, pins);
+    model.show_date = !options.hide_date;
     let stop = Arc::new(AtomicBool::new(false));
     let signal = stop.clone();
     ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;

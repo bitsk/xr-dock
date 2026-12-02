@@ -32,5 +32,11 @@ manifest += '\n[[bin]]\nname = "xr-dock"\npath = ' + json.dumps(str(root / "src/
 shutil.copyfile(root / "Cargo.lock", build / "Cargo.lock")
 environment = os.environ.copy()
 environment.setdefault("CARGO_TARGET_DIR", str(root / "target"))
-subprocess.run(["cargo", "build", "--manifest-path", str(build / "Cargo.toml"),
-                "--offline", "--locked", "--release"], env=environment, check=True)
+cargo = ["cargo"]
+if config := environment.get("XR_CARGO_CONFIG"):
+    cargo += ["--config", config]
+command = cargo + ["build", "--manifest-path", str(build / "Cargo.toml"),
+                   "--offline", "--locked", "--release"]
+if target := environment.get("XR_CARGO_TARGET"):
+    command += ["--target", target]
+subprocess.run(command, env=environment, check=True)

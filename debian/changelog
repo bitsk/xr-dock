@@ -1,3 +1,9 @@
+xr-dock (0.2.13+lumen1) unstable; urgency=medium
+
+  * Build the dock in the selected shared Cargo target.
+
+ -- openKylin XR SIG <xr@lists.openkylin.top>  Wed, 02 Dec 2026 11:59:40 +0800
+
 xr-dock (0.2.13) unstable; urgency=medium
 
   * Prefer the native spatial cinema for the default video entry.

@@ -358,7 +358,11 @@ impl Model {
                 &mut scene,
                 &id,
                 app_start + (self.pinned.len() + i) as f32 * app_step,
-                if group.key == "org.openkylin.Zhiwei.desktop" { "xr-zhiwei-crystal-symbolic" } else { &group.icon },
+                if group.key == "org.openkylin.Zhiwei.desktop" {
+                    "xr-zhiwei-crystal-symbolic"
+                } else {
+                    &group.icon
+                },
                 group.focused(),
                 true,
             );
@@ -552,14 +556,14 @@ impl Model {
             );
             intents.insert(id, Intent::Workspace(i));
         }
-        scene.push(
-            controls::icon_button(
-                "launcher-close",
-                [880., 24., ICON_BUTTON, ICON_BUTTON],
-                "ukui-xr-close",
-                "launcher-close",
-            )
-            .parent(group),
+        controls::icon_button(
+            scene,
+            group,
+            "launcher-close",
+            [880., 24., ICON_BUTTON, ICON_BUTTON],
+            "ukui-xr-close",
+            "launcher-close",
+            true,
         );
         let filtered: Vec<_> = self
             .apps
@@ -650,11 +654,7 @@ impl Model {
                 self.page + 1 < pages,
             ),
         ] {
-            scene.push(
-                controls::icon_button(id, [x, 559., TRACK, TRACK], icon, id)
-                    .parent(group)
-                    .enabled(enabled),
-            );
+            controls::icon_button(scene, group, id, [x, 559., TRACK, TRACK], icon, id, enabled);
         }
         if !self.status.is_empty() {
             scene.push(

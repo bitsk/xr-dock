@@ -17,6 +17,50 @@ pub struct App {
     pub startup_wm_class: String,
 }
 
+pub fn android_directory() -> Option<PathBuf> {
+    env::var_os("XDG_RUNTIME_DIR").map(|r| PathBuf::from(r).join("xr-synapse/android-apps"))
+}
+
+pub fn android_apps() -> anyhow::Result<Option<Vec<App>>> {
+    #[derive(serde::Deserialize)]
+    struct Entry {
+        package: String,
+        label: String,
+        icon: String,
+        visible: Option<bool>,
+    }
+    let Some(dir) = android_directory() else {
+        return Ok(None);
+    };
+    let bytes = match fs::read(dir.join("apps.json")) {
+        Ok(data) => data,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    let entries: Vec<Entry> = serde_json::from_slice(&bytes)?;
+    let mut apps = Vec::new();
+    for e in entries.into_iter().filter(|e| e.visible != Some(false)) {
+        anyhow::ensure!(
+            e.package.len() <= 180
+                && e.package.contains('.')
+                && e.package.split('.').all(|part| !part.is_empty()
+                    && part.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'))
+                && e.icon.len() == 64
+                && e.icon.bytes().all(|c| c.is_ascii_hexdigit()),
+            "invalid remote Android catalogue entry"
+        );
+        apps.push(App {
+            id: format!("xr-synapse-{}.desktop", e.package),
+            name: e.label,
+            icon: format!("xr-rvab-{}", e.icon),
+            categories: Vec::new(),
+            startup_wm_class: String::new(),
+        });
+    }
+    apps.sort_by_cached_key(|a| a.name.to_lowercase());
+    Ok(Some(apps))
+}
+
 pub fn directories() -> Vec<PathBuf> {
     let home = env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)

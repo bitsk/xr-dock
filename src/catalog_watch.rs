@@ -96,6 +96,11 @@ impl CatalogWatch {
                                 .roots
                                 .iter()
                                 .any(|root| path.starts_with(root) || root.starts_with(&path)))
+                        || (path.file_name() == Some(OsStr::new("apps.json"))
+                            && self
+                                .roots
+                                .iter()
+                                .any(|r| r == dir && r.ends_with("xr-synapse/android-apps")))
                         || (path.extension().is_some_and(|ext| ext == "desktop")
                             && self.roots.iter().any(|root| path.starts_with(root)));
                 }

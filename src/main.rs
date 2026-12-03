@@ -99,8 +99,10 @@ fn run() -> Result<()> {
     let Some(options) = options()? else {
         return Ok(());
     };
-    let mut catalog_watch = catalog_watch::CatalogWatch::new(&options.app_dirs)
-        .context("watch application directories")?;
+    let mut roots = options.app_dirs.clone();
+    roots.extend(catalog::android_directory());
+    let mut catalog_watch =
+        catalog_watch::CatalogWatch::new(&roots).context("watch application directories")?;
     let apps = catalog::load(&options.app_dirs);
     if options.list {
         println!("{}", serde_json::to_string_pretty(&apps)?);
@@ -113,6 +115,7 @@ fn run() -> Result<()> {
     }
     println!("XR_DOCK_CATALOG apps={} pinned={}", apps.len(), pins.len());
     let mut model = Model::new(apps, pins);
+    model.android = catalog::android_apps()?;
     model.show_date = !options.hide_date;
     let stop = Arc::new(AtomicBool::new(false));
     let signal = stop.clone();
@@ -170,6 +173,12 @@ fn connected(
     while running() {
         dirty |= model.tick_clock();
         if catalog_watch.changed()? {
+            let android = catalog::android_apps()?;
+            if model.android != android {
+                model.cancel();
+                model.android = android;
+                dirty = true;
+            }
             let apps = catalog::load(&options.app_dirs);
             let pins = catalog::pinned(&apps, &options.pins);
             if model.refresh_catalog(apps, pins) {

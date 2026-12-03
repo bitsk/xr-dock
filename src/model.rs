@@ -44,6 +44,8 @@ pub struct Model {
     pub menu_open: bool,
     pub page: usize,
     category: usize,
+    pub android: Option<Vec<App>>,
+    android_folder: bool,
     pub task_page: usize,
     pub status: String,
     pub widgets: BTreeMap<String, Widget>,
@@ -68,6 +70,8 @@ impl Model {
             menu_open: false,
             page: 0,
             category: 0,
+            android: None,
+            android_folder: false,
             task_page: 0,
             status: String::new(),
             widgets: BTreeMap::new(),
@@ -531,30 +535,65 @@ impl Model {
         scene.push(
             Widget::card("launcher-panel", [0., 0., 960., 640.], "panel.glass").parent(group),
         );
-        for (i, name) in CATEGORIES.iter().enumerate() {
-            let id = format!("category-{i}");
+        if self.android_folder {
             controls::pill(
                 scene,
                 group,
-                &id,
-                [MARGIN + i as f32 * 88., 24., 76., ICON_BUTTON],
-                name,
-                &id,
-                self.category == i,
+                "android-back",
+                [MARGIN, 24., 94., ICON_BUTTON],
+                "返回",
+                "android-back",
+                false,
             );
-        }
-        for i in 0..4 {
-            let id = format!("workspace-{i}");
-            controls::pill(
-                scene,
-                group,
-                &id,
-                [574. + i as f32 * 70., 24., ICON_BUTTON, ICON_BUTTON],
-                &(i + 1).to_string(),
-                &id,
-                self.active_workspace == i,
+            scene.push(
+                Widget::text(
+                    "android-title",
+                    [156., 24., 360., ICON_BUTTON],
+                    "跨端安卓",
+                    "taskbar.heading",
+                )
+                .parent(group),
             );
-            intents.insert(id, Intent::Workspace(i));
+            let state = if self.android.is_some() {
+                "已连接"
+            } else {
+                "未连接"
+            };
+            scene.push(
+                Widget::text(
+                    "android-state",
+                    [680., 24., 166., ICON_BUTTON],
+                    state,
+                    "text.secondary",
+                )
+                .parent(group),
+            );
+        } else {
+            for (i, name) in CATEGORIES.iter().enumerate() {
+                let id = format!("category-{i}");
+                controls::pill(
+                    scene,
+                    group,
+                    &id,
+                    [MARGIN + i as f32 * 88., 24., 76., ICON_BUTTON],
+                    name,
+                    &id,
+                    self.category == i,
+                );
+            }
+            for i in 0..4 {
+                let id = format!("workspace-{i}");
+                controls::pill(
+                    scene,
+                    group,
+                    &id,
+                    [574. + i as f32 * 70., 24., ICON_BUTTON, ICON_BUTTON],
+                    &(i + 1).to_string(),
+                    &id,
+                    self.active_workspace == i,
+                );
+                intents.insert(id, Intent::Workspace(i));
+            }
         }
         controls::icon_button(
             scene,
@@ -565,15 +604,32 @@ impl Model {
             "launcher-close",
             true,
         );
-        let filtered: Vec<_> = self
-            .apps
-            .iter()
-            .filter(|app| self.category == 0 || category(app) == self.category)
-            .collect();
+        let folder = App {
+            id: "android-folder".into(),
+            name: "跨端安卓".into(),
+            icon: "folder-remote".into(),
+            categories: Vec::new(),
+            startup_wm_class: String::new(),
+        };
+        let mut filtered: Vec<_> = if self.android_folder {
+            self.android.iter().flatten().collect()
+        } else {
+            self.apps
+                .iter()
+                .filter(|app| self.category == 0 || category(app) == self.category)
+                .collect()
+        };
+        if self.category == 4 && !self.android_folder {
+            filtered.insert(0, &folder);
+        }
         let pages = filtered.len().div_ceil(15).max(1);
         self.page = self.page.min(pages - 1);
         for (slot, app) in filtered.iter().skip(15 * self.page).take(15).enumerate() {
-            let id = app_node("application", &app.id);
+            let id = if app.id == folder.id {
+                folder.id.clone()
+            } else {
+                app_node("application", &app.id)
+            };
             let x = 30. + (slot % 5) as f32 * 184.;
             let y = 96. + (slot / 5) as f32 * 158.;
             scene.push(Widget::button(&id, [x, y, 164., 140.], "", &id, "app.cell").parent(group));
@@ -611,14 +667,20 @@ impl Model {
                 )
                 .parent(&id),
             );
-            intents.insert(id, Intent::Launch(app.id.clone()));
+            if app.id != folder.id {
+                intents.insert(id, Intent::Launch(app.id.clone()));
+            }
         }
         if filtered.is_empty() {
             scene.push(
                 Widget::text(
                     "apps-empty",
                     [MARGIN, 270., 904., 48.],
-                    "此分类暂无应用",
+                    if self.android_folder && self.android.is_none() {
+                        "请在空间设置「灵犀跨端」连接远程安卓"
+                    } else {
+                        "此分类暂无应用"
+                    },
                     "label.center",
                 )
                 .parent(group),
@@ -674,7 +736,7 @@ impl Model {
 
     pub fn component_command(&mut self, payload: &Value) -> bool {
         if payload["endpoint"].as_str() != Some("dock")
-            || payload["panel"].as_str() != Some("launcher")
+            || !matches!(payload["panel"].as_str(), Some("launcher" | "android-apps"))
         {
             return false;
         }
@@ -684,7 +746,17 @@ impl Model {
             Some("toggle") => !self.menu_open,
             _ => return false,
         };
-        let changed = visible != self.menu_open;
+        let folder = payload["panel"] == "android-apps";
+        let changed = visible != self.menu_open || (visible && folder != self.android_folder);
+        if visible && self.android_folder != folder {
+            self.page = 0;
+        }
+        if visible {
+            self.android_folder = folder;
+            if folder {
+                self.category = 4;
+            }
+        }
         self.menu_open = visible;
         if visible {
             self.selected_group = None;
@@ -740,7 +812,13 @@ impl Model {
                 return (true, None);
             }
             match id {
+                "android-folder" | "android-back" => {
+                    self.android_folder = id == "android-folder";
+                    self.page = 0;
+                    return (true, None);
+                }
                 "launcher" => {
+                    self.android_folder = false;
                     self.menu_open = !self.menu_open;
                     self.selected_group = None;
                     self.pending_focus = None;
@@ -917,6 +995,58 @@ fn app_button(scene: &mut Scene, id: &str, x: f32, icon: &str, focused: bool, ru
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn android_folder_is_separate_and_launches_the_selected_page_entry() {
+        let mut dock = Model::new(vec![], vec![]);
+        dock.android = Some(
+            (0..22)
+                .map(|index| App {
+                    id: format!("xr-synapse-org.example.app{index}.desktop"),
+                    name: format!("应用{index}"),
+                    icon: format!("xr-android-{index:064x}"),
+                    categories: vec![],
+                    startup_wm_class: String::new(),
+                })
+                .collect(),
+        );
+        fn click(dock: &mut Model, id: &str) -> Option<Intent> {
+            let mut result = None;
+            for phase in ["press", "release"] {
+                let (_, action) = dock.input(
+                    &json!({"target_node_id":id,"phase":phase,
+                    "capture_id":"ray","local_x":25,"local_y":25}),
+                    false,
+                );
+                if action.is_some() {
+                    result = action;
+                }
+            }
+            result
+        }
+        dock.menu_open = true;
+        dock.scene();
+        assert!(
+            !dock.widgets.contains_key("android-folder")
+                && !dock
+                    .intents
+                    .values()
+                    .any(|v| matches!(v,Intent::Launch(a) if a.starts_with("xr-synapse-")))
+        );
+        click(&mut dock, "category-4");
+        dock.scene();
+        assert!(dock.widgets.contains_key("android-folder"));
+        click(&mut dock, "android-folder");
+        dock.scene();
+        assert!(dock.widgets.contains_key("android-back"));
+        click(&mut dock, "page-next");
+        dock.scene();
+        let id = "xr-synapse-org.example.app15.desktop";
+        assert!(
+            matches!(click(&mut dock,&app_node("application",id)), Some(Intent::Launch(app)) if app==id)
+        );
+        assert!(!dock.menu_open);
+    }
 
     #[test]
     fn paging_large_catalog_preserves_the_atomic_scene_and_filters_launches() {

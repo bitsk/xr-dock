@@ -144,6 +144,7 @@ impl Model {
     fn task_groups(&self) -> Vec<TaskGroup> {
         tasks::groups(
             &self.apps,
+            self.android.as_deref().unwrap_or(&[]),
             &self.pinned,
             &self.windows,
             self.active_workspace,
@@ -404,18 +405,17 @@ impl Model {
                 let panel = "window-picker";
                 let pages = group.windows.len().div_ceil(6).max(1);
                 self.window_page = self.window_page.min(pages - 1);
-                scene.push(Widget::horizon_panel(
-                    panel,
-                    [520., 400.],
-                    [0.65, 0.5],
-                    0.,
-                    8.,
-                    1.72,
-                ));
+                scene.push(
+                    Widget::horizon_panel(panel, [720., 432.], [0.82, 0.492], 0., 8., 1.72)
+                        .with_action(format!(
+                            "{}window-picker",
+                            xr_protocols::PANEL_WINDOW_CONTROLS
+                        )),
+                );
                 scene.push(
                     Widget::card(
                         "window-picker-background",
-                        [0.0, 0.0, 520.0, 400.0],
+                        [0., 0., 720., 432.],
                         "panel.background",
                     )
                     .parent(panel),
@@ -436,7 +436,7 @@ impl Model {
                 scene.push(
                     Widget::button(
                         "window-picker-close",
-                        [456.0, 10.0, 44.0, 44.0],
+                        [640., 12., 56., 56.],
                         "",
                         "window-picker-close",
                         "button.icon",
@@ -463,7 +463,12 @@ impl Model {
                     scene.push(
                         Widget::button(
                             &id,
-                            [20.0, 64.0 + i as f32 * 44.0, 480.0, 40.0],
+                            [
+                                24. + (i % 2) as f32 * 346.,
+                                84. + (i / 2) as f32 * 90.,
+                                326.,
+                                76.,
+                            ],
                             &format!("{} · 工作区 {}", short(title, 14), window.workspace + 1),
                             &id,
                             if window.focused {
@@ -480,7 +485,7 @@ impl Model {
                 scene.push(
                     Widget::button(
                         "windows-prev",
-                        [20.0, 348.0, 44.0, 36.0],
+                        [24., 366., 56., 52.],
                         "",
                         "windows-prev",
                         "button.icon",
@@ -492,7 +497,7 @@ impl Model {
                 scene.push(
                     Widget::text(
                         "windows-page",
-                        [200.0, 352.0, 120.0, 28.0],
+                        [306., 374., 120., 36.],
                         &format!("{}/{}", self.window_page + 1, pages),
                         "text.secondary",
                     )
@@ -501,7 +506,7 @@ impl Model {
                 scene.push(
                     Widget::button(
                         "windows-next",
-                        [456.0, 348.0, 44.0, 36.0],
+                        [640., 366., 56., 52.],
                         "",
                         "windows-next",
                         "button.icon",
@@ -735,6 +740,12 @@ impl Model {
     }
 
     pub fn component_command(&mut self, payload: &Value) -> bool {
+        if payload["endpoint"] == "dock"
+            && payload["panel"] == "window-picker"
+            && payload["intent"] == "hide"
+        {
+            return self.selected_group.take().is_some();
+        }
         if payload["endpoint"].as_str() != Some("dock")
             || !matches!(payload["panel"].as_str(), Some("launcher" | "android-apps"))
         {

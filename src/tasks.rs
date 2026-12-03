@@ -51,10 +51,22 @@ fn catalog_app<'a>(apps: &'a [App], app_id: &str) -> Option<&'a App> {
         None
     }
 }
-pub fn groups(apps: &[App], pinned: &[App], windows: &[Window], active: u32) -> Vec<TaskGroup> {
+pub fn groups(
+    apps: &[App],
+    android: &[App],
+    pinned: &[App],
+    windows: &[Window],
+    active: u32,
+) -> Vec<TaskGroup> {
     let mut groups: BTreeMap<String, TaskGroup> = BTreeMap::new();
     for window in windows {
-        let app = catalog_app(apps, &window.app_id);
+        let app = if window.app_id.starts_with("xr-synapse-") {
+            android
+                .iter()
+                .find(|entry| entry.id.strip_suffix(".desktop") == Some(window.app_id.as_str()))
+        } else {
+            catalog_app(apps, &window.app_id)
+        };
         let key = app.map(|a| a.id.clone()).unwrap_or_else(|| {
             if window.app_id.trim().is_empty() {
                 format!(
@@ -102,4 +114,31 @@ pub fn groups(apps: &[App], pinned: &[App], windows: &[Window], active: u32) -> 
         });
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn running_remote_window_resolves_its_catalog_icon_without_opening_the_launcher() {
+        let app = App {
+            id: "xr-synapse-org.example.notes.desktop".into(),
+            name: "Notes".into(),
+            icon: format!("xr-rvab-{}", "a".repeat(64)),
+            categories: vec![],
+            startup_wm_class: String::new(),
+        };
+        let window:Window = serde_json::from_value(serde_json::json!({"surface_id":"1","window_server_generation":"test","app_id":"xr-synapse-org.example.notes","mapped":true})).unwrap();
+        let tasks = groups(
+            &[],
+            std::slice::from_ref(&app),
+            &[],
+            std::slice::from_ref(&window),
+            0,
+        );
+        assert_eq!(tasks[0].icon, app.icon);
+        assert_eq!(tasks[0].key, app.id);
+        assert_ne!(groups(&[], &[], &[], &[window], 0)[0].icon, app.icon);
+    }
 }

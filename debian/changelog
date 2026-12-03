@@ -1,3 +1,9 @@
+xr-dock (0.2.13+lumen5) unstable; urgency=medium
+
+  * Resolve running Android icons and present grouped windows in a managed picker.
+
+ -- bits <bigbits@hackx.cc>  Thu, 03 Dec 2026 20:54:15 +0800
+
 xr-dock (0.2.13+lumen4) unstable; urgency=medium
 
   * Use installed Dock artwork throughout the launcher and fit mixed-script labels.

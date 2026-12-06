@@ -1,3 +1,9 @@
+xr-dock (0.2.13+lumen6) unstable; urgency=medium
+
+  * Place the paired phone mirror before remote launcher entries.
+
+ -- bits <bigbits@hackx.cc>  Thu, 01 Jan 1970 00:00:00 +0000
+
 xr-dock (0.2.13+lumen5) unstable; urgency=medium
 
   * Resolve running Android icons and present grouped windows in a managed picker.

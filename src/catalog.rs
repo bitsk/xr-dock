@@ -57,7 +57,7 @@ pub fn android_apps() -> anyhow::Result<Option<Vec<App>>> {
             startup_wm_class: String::new(),
         });
     }
-    apps.sort_by_cached_key(|a| a.name.to_lowercase());
+    apps.sort_by_cached_key(|a| (a.id != "xr-synapse-9phone.0mirror.desktop", a.name.to_lowercase()));
     Ok(Some(apps))
 }
 
